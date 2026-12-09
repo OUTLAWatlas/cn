@@ -1,0 +1,73 @@
+! =====================================================================
+! Assignment 2 - Setting up small computer networks
+! =====================================================================
+
+! ---------------------------------------------------------------------
+! A) Small wired + wireless network - IP addressing plan
+! ---------------------------------------------------------------------
+! Device Name       Interface Type      Connectivity              IPv4 Address   Subnet Mask     Default Gateway
+! Station-A         Wired Ethernet      Core-Switch-01 (Fa0/1)    172.16.10.10   255.255.255.0   172.16.10.1
+! Station-B         Wired Ethernet      Core-Switch-01 (Fa0/2)    172.16.10.11   255.255.255.0   172.16.10.1
+! Workstation-W1    Wireless (WPC300N)  AP-Zone-01 (Port 1)       172.16.10.20   255.255.255.0   172.16.10.1
+! Workstation-W2    Wireless (WPC300N)  AP-Zone-01 (Port 1)       172.16.10.21   255.255.255.0   172.16.10.1
+
+! ---------------------------------------------------------------------
+! B) Switch and Router Configuration (Cisco Packet Tracer)
+! ---------------------------------------------------------------------
+
+! ---------- Switch Configuration ----------
+Switch> enable
+Switch# configure terminal
+Switch(config)# hostname SW-ACCESS-01
+SW-ACCESS-01(config)# enable secret AdminPass2026
+
+! --- Create VLAN 20 ---
+SW-ACCESS-01(config)# vlan 20
+SW-ACCESS-01(config-vlan)# name Engineering
+SW-ACCESS-01(config-vlan)# exit
+
+! --- Assign Access Ports to VLAN 20 ---
+SW-ACCESS-01(config)# interface fastEthernet 0/10
+SW-ACCESS-01(config-if)# switchport mode access
+SW-ACCESS-01(config-if)# switchport access vlan 20
+SW-ACCESS-01(config-if)# exit
+SW-ACCESS-01(config)# interface fastEthernet 0/11
+SW-ACCESS-01(config-if)# switchport mode access
+SW-ACCESS-01(config-if)# switchport access vlan 20
+SW-ACCESS-01(config-if)# exit
+
+SW-ACCESS-01(config)# interface gigabitEthernet 0/1
+SW-ACCESS-01(config-if)# switchport mode access
+SW-ACCESS-01(config-if)# switchport access vlan 20
+SW-ACCESS-01(config-if)# end
+
+SW-ACCESS-01# show vlan brief
+
+! ---------- Router Configuration ----------
+Router> enable
+Router# configure terminal
+Router(config)# hostname RTR-EDGE-01
+
+! --- Configure Interface Gi0/0 (Subnet 1 Gateway) ---
+RTR-EDGE-01(config)# interface gigabitEthernet 0/0
+RTR-EDGE-01(config-if)# ip address 10.0.10.1 255.255.255.0
+RTR-EDGE-01(config-if)# no shutdown
+RTR-EDGE-01(config-if)# exit
+
+! --- Configure Interface Gi0/1 (Subnet 2 Gateway) ---
+RTR-EDGE-01(config)# interface gigabitEthernet 0/1
+RTR-EDGE-01(config-if)# ip address 10.0.20.1 255.255.255.0
+RTR-EDGE-01(config-if)# no shutdown
+RTR-EDGE-01(config-if)# end
+
+RTR-EDGE-01# show ip interface brief
+
+! ---------- Host IP addressing ----------
+! Device Name   Interface       Subnet / Connection                IPv4 Address   Subnet Mask     Default Gateway
+! Host-A        FastEthernet0   Subnet 1 (SW-ACCESS-01 Fa0/10)     10.0.10.2      255.255.255.0   10.0.10.1
+! Host-B        FastEthernet0   Subnet 1 (SW-ACCESS-01 Fa0/11)     10.0.10.3      255.255.255.0   10.0.10.1
+! Host-C        FastEthernet0   Subnet 2 (RTR-EDGE-01 Gi0/1)       10.0.20.2      255.255.255.0   10.0.20.1
+
+! ---------- Network commands used (hands-on) ----------
+! ping, pathping, ipconfig / ifconfig, arp, netstat, nbtstat,
+! nslookup, route, traceroute / tracert, nmap

@@ -1,0 +1,177 @@
+! =====================================================================
+! Assignment 9 - Dynamic Routing Deployment via RIP
+! Topology: 5 routers (Router0 - Router4), 3 switches, 6 PCs
+! (Same topology and IP addresses as Assignment 8 - OSPF)
+! =====================================================================
+
+! ---------- PC addressing ----------
+! Host Device   Connected Switch   IPv4 Address   Subnet Mask     Default Gateway
+! PC0           Switch0 (LAN 1)    192.168.1.2    255.255.255.0   192.168.1.1
+! PC1           Switch0 (LAN 1)    192.168.1.3    255.255.255.0   192.168.1.1
+! PC2           Switch1 (LAN 2)    192.168.2.2    255.255.255.0   192.168.2.1
+! PC3           Switch1 (LAN 2)    192.168.2.3    255.255.255.0   192.168.2.1
+! PC4           Switch2 (LAN 3)    192.168.3.2    255.255.255.0   192.168.3.1
+! PC5           Switch2 (LAN 3)    192.168.3.3    255.255.255.0   192.168.3.1
+
+! ---------- LAN connections ----------
+! Router0 Fa0/0 -> Switch0 (LAN 1, 192.168.1.0/24)
+! Router2 Fa6/0 -> Switch1 (LAN 2, 192.168.2.0/24)
+! Router4 Fa0/0 -> Switch2 (LAN 3, 192.168.3.0/24)
+! (If your router has no Fa6/0, use any free FastEthernet port and change the interface name.)
+
+! ---------- Router-to-router links ----------
+! Link  From                         To                           Network           Cable
+! 1     Router0 Se2/0 192.168.10.1   Router1 Se2/0 192.168.10.2   192.168.10.0/24   Serial DCE (from R0)
+! 2     Router1 Se3/0 192.168.20.1   Router4 Se2/0 192.168.20.2   192.168.20.0/24   Serial DCE (from R1)
+! 3     Router0 Fa1/0 192.168.30.1   Router2 Fa0/0 192.168.30.2   192.168.30.0/24   Copper Cross-Over
+! 4     Router2 Fa1/0 192.168.40.1   Router3 Fa0/0 192.168.40.2   192.168.40.0/24   Copper Cross-Over
+! 5     Router3 Fa1/0 192.168.50.1   Router4 Fa1/0 192.168.50.2   192.168.50.0/24   Copper Cross-Over
+!
+! The routers form a ring: Router0 - Router1 - Router4 - Router3 - Router2 - Router0
+
+! ---------- Router0 ----------
+enable
+configure terminal
+hostname Router0
+
+interface FastEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+
+interface Serial2/0
+ ip address 192.168.10.1 255.255.255.0
+ clock rate 64000
+ no shutdown
+
+interface FastEthernet1/0
+ ip address 192.168.30.1 255.255.255.0
+ no shutdown
+
+router rip
+ version 2
+ no auto-summary
+ network 192.168.1.0
+ network 192.168.10.0
+ network 192.168.30.0
+
+end
+write memory
+
+! ---------- Router1 ----------
+enable
+configure terminal
+hostname Router1
+
+interface Serial2/0
+ ip address 192.168.10.2 255.255.255.0
+ no shutdown
+
+interface Serial3/0
+ ip address 192.168.20.1 255.255.255.0
+ clock rate 64000
+ no shutdown
+
+router rip
+ version 2
+ no auto-summary
+ network 192.168.10.0
+ network 192.168.20.0
+
+end
+write memory
+
+! ---------- Router2 ----------
+enable
+configure terminal
+hostname Router2
+
+interface FastEthernet0/0
+ ip address 192.168.30.2 255.255.255.0
+ no shutdown
+
+interface FastEthernet1/0
+ ip address 192.168.40.1 255.255.255.0
+ no shutdown
+
+interface FastEthernet6/0
+ ip address 192.168.2.1 255.255.255.0
+ no shutdown
+
+router rip
+ version 2
+ no auto-summary
+ network 192.168.2.0
+ network 192.168.30.0
+ network 192.168.40.0
+
+end
+write memory
+
+! ---------- Router3 ----------
+enable
+configure terminal
+hostname Router3
+
+interface FastEthernet0/0
+ ip address 192.168.40.2 255.255.255.0
+ no shutdown
+
+interface FastEthernet1/0
+ ip address 192.168.50.1 255.255.255.0
+ no shutdown
+
+router rip
+ version 2
+ no auto-summary
+ network 192.168.40.0
+ network 192.168.50.0
+
+end
+write memory
+
+! ---------- Router4 ----------
+enable
+configure terminal
+hostname Router4
+
+interface FastEthernet0/0
+ ip address 192.168.3.1 255.255.255.0
+ no shutdown
+
+interface Serial2/0
+ ip address 192.168.20.2 255.255.255.0
+ no shutdown
+
+interface FastEthernet1/0
+ ip address 192.168.50.2 255.255.255.0
+ no shutdown
+
+router rip
+ version 2
+ no auto-summary
+ network 192.168.3.0
+ network 192.168.20.0
+ network 192.168.50.0
+
+end
+write memory
+
+! ---------- Verification ----------
+! On any router:
+show ip route
+show ip protocols
+
+! On PC0 (Command Prompt):
+tracert 192.168.3.2
+
+! ---------- Expected result ----------
+! RIP picks the path with the FEWEST HOPS.
+! PC0 (LAN 1) -> PC4 (LAN 3, 192.168.3.0):
+!   Path A: Router0 -> Router1 -> Router4            (2 hops)  <-- chosen
+!   Path B: Router0 -> Router2 -> Router3 -> Router4 (3 hops)
+!
+! "show ip route" on Router0:  R 192.168.3.0/24 [120/2] via 192.168.10.2, Serial2/0
+! tracert 192.168.3.2 from PC0:  192.168.1.1 -> 192.168.10.2 -> 192.168.20.2 -> 192.168.3.2
+!
+! When Router1 is disabled, RIP switches to Path B (next lowest hop count):
+!   tracert 192.168.3.2 from PC0:  192.168.1.1 -> 192.168.30.2 -> 192.168.40.2 -> 192.168.50.2 -> 192.168.3.2
